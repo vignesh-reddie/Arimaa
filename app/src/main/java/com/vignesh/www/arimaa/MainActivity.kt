@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -29,50 +30,94 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.math.floor
 
 class MainActivity : ComponentActivity() {
-    var array = mutableListOf<MutableList<Int>>()
-    var player = mutableStateOf(1)
+    var player = mutableStateOf("G")
     var error = mutableStateOf("")
-    var board_history = mutableListOf<String>()//to store board history
+    var move_history = mutableListOf<String>()//to store board history
     var selected_piece = mutableStateOf("")
     var old_x = mutableStateOf(-1)
     var old_y = mutableStateOf(-1)
     private var refresh = mutableStateOf(false)
     var pieces = mutableMapOf<String, String>()
+    var prev_board_state = mutableStateOf("")
+    var curr_board_state = mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             Column {
                 //create an instance of arimaa board
-                Arimaa(game_state = array) { y, x ->
-                    print("tap")
+                Arimaa { y, x ->
                     val piece = pieces["$x:$y"]
                     Log.d("TapGesture", "Tapped on cell on $piece at $x, $y")
-                    if (!piece.isNullOrEmpty()){
-                        old_x.value = x
-                        old_y.value = y
-                        selected_piece.value = piece.toString()
+                    if (!piece.isNullOrEmpty()) {
+                        if (!piece.contains(player.value))
+                            error.value = "This is not your piece"
+                        else {
+                            old_x.value = x
+                            old_y.value = y
+                            selected_piece.value = piece.toString()
+                        }
+                    } else if (selected_piece.value != "") {
+                        if (move_history.size >= 4)
+                            error.value = "Move limit exceeded"
+                        else
+                            movePiece(x, y)
                     }
-                    else if (old_x.value != -1)
-                        movePiece(selected_piece.value, x, y)
-                    
                     //to refresh canvas
-                    refresh.value = true
-                    refresh.value = false
+                    refresh()
                 }
                 Text(text = error.value)
-                Button(onClick = { changePlayer() }) {
-                    Text(text = "Finish")
+                Row {
+                    if (player.value == "G") {
+                        Text(text = "Current Player: Gold   ")
+                    } else Text(text = "Current Player: Silver   ")
+
+                    Button(onClick = { changePlayer() }) {
+                        Text(text = "Finish Turn")
+                    }
                 }
+                Button(onClick = {
+                    if (move_history.size > 0) undoMove()
+                }) {
+                    Text(text = "Undo Move")
+                }
+
                 Button(onClick = { resetMove() }) {
-                    Text(text = "Reset Move")
+                    Text(text = "Reset Game")
                 }
             }
         }
         addPieces()
     }
 
+    private fun undoMove() {
+        val from = move_history[move_history.size - 1].split("-")[0]
+        val to = move_history[move_history.size - 1].split("-")[1]
+        val move_from = from.split("=")[0]
+        val move_from_piece = from.split("=")[1]
+        val move_to = to.split("=")[0]
+        val move_to_piece = to.split("=")[1]
+        val mfx = move_from.split(":")[0]
+        val mfy = move_from.split(":")[1]
+        val mtx = move_to.split(":")[0]
+        val mty = move_to.split(":")[1]
+        pieces["${mfx}:${mfy}"] = move_from_piece
+        pieces["$mtx:$mty"] = move_to_piece
+        move_history.removeAt(move_history.size - 1)
+        Log.d("pos","$move_from_piece:$move_to_piece")
+        refresh()
+    }
+
+    private fun refresh(){
+        refresh.value = true
+        refresh.value = false
+    }
+
     private fun addPieces() {
+        //populate blank board and then add piece
+        for (i in 0 until 7)
+            for (j in 0 until 7)
+                pieces["$i:$j"] = ""
         //add gold pieces
         pieces["0:0"] = "RG"
         pieces["0:1"] = "RG"
@@ -108,24 +153,44 @@ class MainActivity : ComponentActivity() {
         pieces["6:5"] = "HS"
         pieces["6:6"] = "DS"
         pieces["6:7"] = "cS"
+        savePrevBoardState()
+        saveCurrBoardState()
     }
 
-    private fun movePiece(piece: String, x: Int, y: Int) {
-        if ((((old_x.value == x - 1 && piece != "RS") || (old_x.value == x + 1 && piece != "RG")) && old_y.value == y) || ((old_y.value == y + 1 || old_y.value == y - 1) && old_x.value == x)) {
-            pieces["$x:$y"] = piece
+    private fun savePrevBoardState() {
+        for (piece in pieces){
+            val position = piece.key
+            val value = piece.key
+            prev_board_state.value += "$position:$value"//append data
+        }
+    }
+
+    private fun saveCurrBoardState() {
+        for (piece in pieces){
+            val position = piece.key
+            val value = piece.key
+            curr_board_state.value += "$position:$value"//append data
+        }
+    }
+
+    private fun movePiece(x: Int, y: Int) {
+        if ((((old_x.value == x - 1 && selected_piece.value != "RS") || (old_x.value == x + 1 && selected_piece.value != "RG")) && old_y.value == y) || ((old_y.value == y + 1 || old_y.value == y - 1) && old_x.value == x)) {
+            pieces["$x:$y"] = selected_piece.value
             pieces["${old_x.value}:${old_y.value}"] = ""
-            old_x.value = -1
-            old_x.value = -1
+            //save move history
+            move_history.add("$x:$y=-${old_x.value}:${old_y.value}=${selected_piece.value}")
+            selected_piece.value = ""
             error.value = ""
+            old_x.value = x
+            old_y.value = y
+            saveCurrBoardState()
         }
         else error.value = "Can move only one step and rabbit cannot move backward"
     }
 
 
     @Composable
-    fun Arimaa(
-        game_state: MutableList<MutableList<Int>>,
-        onAttemptMove: (x: Int, y: Int) -> Unit
+    fun Arimaa(onAttemptMove: (x: Int, y: Int) -> Unit
     ) {
         var width by remember { mutableStateOf(0.0f) }
         var height by remember { mutableStateOf(0.0f) }
@@ -417,6 +482,13 @@ class MainActivity : ComponentActivity() {
     }
 
     fun changePlayer() {
-
+        if (prev_board_state.value != curr_board_state.value) {
+            if (player.value == "G")
+                player.value = "S"
+            else player.value = "G"
+            move_history.clear()
+            savePrevBoardState()
+        }
+        else error.value = "Board state not changed"
     }
 }
