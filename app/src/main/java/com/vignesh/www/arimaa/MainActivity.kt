@@ -2,7 +2,6 @@ package com.vignesh.www.arimaa
 
 import android.os.Bundle
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -51,8 +50,10 @@ class MainActivity : ComponentActivity() {
                     val piece = pieces["$x:$y"]
                     Log.d("TapGesture", "Tapped on cell on $piece at $x, $y")
                     if (!piece.isNullOrEmpty()) {
-                        if (!piece.contains(player.value))
+                        if (!piece.contains(player.value) && !canPush(x, y, piece))
                             error.value = "This is not your piece"
+                        else if (isImmobile(x, y, piece))
+                            error.value = "This piece is immobile"
                         else {
                             old_x.value = x
                             old_y.value = y
@@ -89,6 +90,56 @@ class MainActivity : ComponentActivity() {
             }
         }
         addPieces()
+    }
+
+    private fun isImmobile(x: Int, y: Int, piece: String): Boolean {
+        val top_piece = pieces["${x-1}:$y"]
+        val bottom_piece = pieces["${x+1}:$y"]
+        val left_piece = pieces["${x}:${y-1}"]
+        val right_piece = pieces["${x}:${y+1}"]
+        var immobile = false
+        if (top_piece != null) {
+            if (top_piece != "" && !top_piece.contains(player.value) && top_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+                immobile = true
+        }
+        if (!immobile && bottom_piece != null) {
+            if (bottom_piece != "" && !bottom_piece.contains(player.value) && bottom_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+                immobile = true
+        }
+        if (!immobile && left_piece != null) {
+            if (left_piece != "" && !left_piece.contains(player.value) && left_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+                immobile = true
+        }
+        if (!immobile && right_piece != null) {
+            if (right_piece != "" && !right_piece.contains(player.value) && right_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+                immobile = true
+        }
+        return immobile
+    }
+
+    private fun canPush(x: Int, y: Int, piece: String): Boolean {
+        val top_piece = pieces["${x-1}:$y"]
+        val bottom_piece = pieces["${x+1}:$y"]
+        val left_piece = pieces["${x}:${y-1}"]
+        val right_piece = pieces["${x}:${y+1}"]
+        var push = false
+        if (top_piece != null) {
+            if (top_piece != "" && top_piece.contains(player.value) && top_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+                push = true
+        }
+        if (!push && bottom_piece != null) {
+            if (bottom_piece != "" && bottom_piece.contains(player.value) && bottom_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+                push = true
+        }
+        if (!push && left_piece != null) {
+            if (left_piece != "" && left_piece.contains(player.value) && left_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+                push = true
+        }
+        if (!push && right_piece != null) {
+            if (right_piece != "" && right_piece.contains(player.value) && right_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+                push = true
+        }
+        return push
     }
 
     fun resetGame(){
@@ -144,40 +195,40 @@ class MainActivity : ComponentActivity() {
             for (j in 0 until 7)
                 pieces["$i:$j"] = ""
         //add gold pieces
-        pieces["0:0"] = "RG"
-        pieces["0:1"] = "RG"
-        pieces["0:2"] = "RG"
-        pieces["0:3"] = "RG"
-        pieces["0:4"] = "RG"
-        pieces["0:5"] = "RG"
-        pieces["0:6"] = "RG"
-        pieces["0:7"] = "RG"
-        pieces["1:0"] = "cG"
-        pieces["1:1"] = "DG"
-        pieces["1:2"] = "HG"
-        pieces["1:3"] = "CG"
-        pieces["1:4"] = "EG"
-        pieces["1:5"] = "HG"
-        pieces["1:6"] = "DG"
-        pieces["1:7"] = "cG"
+        pieces["0:0"] = "RG:1"
+        pieces["0:1"] = "RG:1"
+        pieces["0:2"] = "RG:1"
+        pieces["0:3"] = "RG:1"
+        pieces["0:4"] = "RG:1"
+        pieces["0:5"] = "RG:1"
+        pieces["0:6"] = "RG:1"
+        pieces["0:7"] = "RG:1"
+        pieces["1:0"] = "cG:2"
+        pieces["1:1"] = "DG:3"
+        pieces["1:2"] = "HG:4"
+        pieces["1:3"] = "CG:5"
+        pieces["1:4"] = "EG:6"
+        pieces["1:5"] = "HG:4"
+        pieces["1:6"] = "DG:3"
+        pieces["1:7"] = "cG:2"
 
         //for silver
-        pieces["7:0"] = "RS"
-        pieces["7:1"] = "RS"
-        pieces["7:2"] = "RS"
-        pieces["7:3"] = "RS"
-        pieces["7:4"] = "RS"
-        pieces["7:5"] = "RS"
-        pieces["7:6"] = "RS"
-        pieces["7:7"] = "RS"
-        pieces["6:0"] = "cS"
-        pieces["6:1"] = "DS"
-        pieces["6:2"] = "HS"
-        pieces["6:3"] = "CS"
-        pieces["6:4"] = "ES"
-        pieces["6:5"] = "HS"
-        pieces["6:6"] = "DS"
-        pieces["6:7"] = "cS"
+        pieces["7:0"] = "RS:1"
+        pieces["7:1"] = "RS:1"
+        pieces["7:2"] = "RS:1"
+        pieces["7:3"] = "RS:1"
+        pieces["7:4"] = "RS:1"
+        pieces["7:5"] = "RS:1"
+        pieces["7:6"] = "RS:1"
+        pieces["7:7"] = "RS:1"
+        pieces["6:0"] = "cS:2"
+        pieces["6:1"] = "DS:3"
+        pieces["6:2"] = "HS:4"
+        pieces["6:3"] = "CS:5"
+        pieces["6:4"] = "ES:6"
+        pieces["6:5"] = "HS:4"
+        pieces["6:6"] = "DS:3"
+        pieces["6:7"] = "cS:2"
         saveBoardState()
         saveBoardHistory()
     }
@@ -196,7 +247,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun movePiece(x: Int, y: Int) {
-        if ((((old_x.value == x - 1 && selected_piece.value != "RS") || (old_x.value == x + 1 && selected_piece.value != "RG")) && old_y.value == y) || ((old_y.value == y + 1 || old_y.value == y - 1) && old_x.value == x)) {
+        if ((((old_x.value == x - 1 && selected_piece.value.split(":")[0] != "RS") || (old_x.value == x + 1 && selected_piece.value.split(":")[0] != "RG")) && old_y.value == y) || ((old_y.value == y + 1 || old_y.value == y - 1) && old_x.value == x)) {
             pieces["$x:$y"] = selected_piece.value
             pieces["${old_x.value}:${old_y.value}"] = ""
             //save move history
@@ -292,7 +343,7 @@ class MainActivity : ComponentActivity() {
                 val j = piece.key.split(":")[0].toInt()
                 val i = piece.key.split(":")[1].toInt()
                 val value = piece.value
-                if (value == "RG")
+                if (value.split(":")[0] == "RG")
                     drawImage(
                         rabbit_gold_bitmap,
                         dstSize = IntSize(
@@ -301,7 +352,7 @@ class MainActivity : ComponentActivity() {
                         ),
                         dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                     )
-                else if (value == "cG")
+                else if (value.split(":")[0] == "cG")
                     drawImage(
                         cat_gold_bitmap,
                         dstSize = IntSize(
@@ -310,7 +361,7 @@ class MainActivity : ComponentActivity() {
                         ),
                         dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                     )
-                else if (value == "DG")
+                else if (value.split(":")[0] == "DG")
                     drawImage(
                         dog_gold_bitmap,
                         dstSize = IntSize(
@@ -319,7 +370,7 @@ class MainActivity : ComponentActivity() {
                         ),
                         dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                     )
-                else if (value == "HG")
+                else if (value.split(":")[0] == "HG")
                     drawImage(
                         horse_gold_bitmap,
                         dstSize = IntSize(
@@ -328,7 +379,7 @@ class MainActivity : ComponentActivity() {
                         ),
                         dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                     )
-                else if (value == "CG")
+                else if (value.split(":")[0] == "CG")
                     drawImage(
                         camel_gold_bitmap,
                         dstSize = IntSize(
@@ -337,7 +388,7 @@ class MainActivity : ComponentActivity() {
                         ),
                         dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                     )
-                else if (value == "EG")
+                else if (value.split(":")[0] == "EG")
                     drawImage(
                         elephant_gold_bitmap,
                         dstSize = IntSize(
@@ -347,7 +398,7 @@ class MainActivity : ComponentActivity() {
                         dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                     )
                 else
-                    if (value == "RS")
+                    if (value.split(":")[0] == "RS")
                         drawImage(
                             rabbit_silver_bitmap,
                             dstSize = IntSize(
@@ -356,7 +407,7 @@ class MainActivity : ComponentActivity() {
                             ),
                             dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                         )
-                    else if (value == "cS")
+                    else if (value.split(":")[0] == "cS")
                         drawImage(
                             cat_silver_bitmap,
                             dstSize = IntSize(
@@ -365,7 +416,7 @@ class MainActivity : ComponentActivity() {
                             ),
                             dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                         )
-                    else if (value == "DS")
+                    else if (value.split(":")[0] == "DS")
                         drawImage(
                             dog_silver_bitmap,
                             dstSize = IntSize(
@@ -374,7 +425,7 @@ class MainActivity : ComponentActivity() {
                             ),
                             dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                         )
-                    else if (value == "HS")
+                    else if (value.split(":")[0] == "HS")
                         drawImage(
                             horse_silver_bitmap,
                             dstSize = IntSize(
@@ -383,7 +434,7 @@ class MainActivity : ComponentActivity() {
                             ),
                             dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                         )
-                    else if (value == "CS")
+                    else if (value.split(":")[0] == "CS")
                         drawImage(
                             camel_silver_bitmap,
                             dstSize = IntSize(
@@ -392,7 +443,7 @@ class MainActivity : ComponentActivity() {
                             ),
                             dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                         )
-                    else if (value == "ES")
+                    else if (value.split(":")[0] == "ES")
                         drawImage(
                             elephant_silver_bitmap,
                             dstSize = IntSize(
