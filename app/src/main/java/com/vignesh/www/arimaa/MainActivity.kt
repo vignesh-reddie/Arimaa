@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,14 +33,14 @@ import kotlin.math.floor
 class MainActivity : ComponentActivity() {
     var player = mutableStateOf("G")
     var error = mutableStateOf("")
-    var move_history = mutableListOf<String>()//to store board history
+    var move_history = mutableStateListOf<String>()//to store board history
     var selected_piece = mutableStateOf("")
     var old_x = mutableStateOf(-1)
     var old_y = mutableStateOf(-1)
     private var refresh = mutableStateOf(false)
     var pieces = mutableMapOf<String, String>()
-    var prev_board_state = mutableStateOf("")
-    var curr_board_state = mutableStateOf("")
+    var board_state = mutableStateOf("")
+    var board_history = mutableStateListOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,12 +83,36 @@ class MainActivity : ComponentActivity() {
                     Text(text = "Undo Move")
                 }
 
-                Button(onClick = { resetMove() }) {
+                Button(onClick = { resetGame() }) {
                     Text(text = "Reset Game")
                 }
             }
         }
         addPieces()
+    }
+
+    fun resetGame(){
+        board_state.value = ""
+        board_history.clear()
+        player.value = "G"
+        error.value = ""
+        move_history.clear()
+        selected_piece.value = ""
+        old_x.value = -1
+        old_y.value = -1
+        addPieces()
+        refresh()
+    }
+
+    fun changePlayer() {
+        if (!(board_state.value in board_history)) {
+            if (player.value == "G")
+                player.value = "S"
+            else player.value = "G"
+            move_history.clear()
+            saveBoardHistory()
+        }
+        else error.value = "Board state not changed"
     }
 
     private fun undoMove() {
@@ -153,24 +178,21 @@ class MainActivity : ComponentActivity() {
         pieces["6:5"] = "HS"
         pieces["6:6"] = "DS"
         pieces["6:7"] = "cS"
-        savePrevBoardState()
-        saveCurrBoardState()
+        saveBoardState()
+        saveBoardHistory()
     }
 
-    private fun savePrevBoardState() {
+    private fun saveBoardState() {
+        board_state.value = ""
         for (piece in pieces){
             val position = piece.key
-            val value = piece.key
-            prev_board_state.value += "$position:$value"//append data
+            val value = piece.value
+            board_state.value += "$position:$value"//append data
         }
     }
 
-    private fun saveCurrBoardState() {
-        for (piece in pieces){
-            val position = piece.key
-            val value = piece.key
-            curr_board_state.value += "$position:$value"//append data
-        }
+    private fun saveBoardHistory() {
+        board_history.add(board_state.value)
     }
 
     private fun movePiece(x: Int, y: Int) {
@@ -183,7 +205,7 @@ class MainActivity : ComponentActivity() {
             error.value = ""
             old_x.value = x
             old_y.value = y
-            saveCurrBoardState()
+            saveBoardState()
         }
         else error.value = "Can move only one step and rabbit cannot move backward"
     }
@@ -380,115 +402,6 @@ class MainActivity : ComponentActivity() {
                             dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
                         )
             }
-
-            //draw pieces
-            /*for (i in 0 until 8) {
-                for (j in 0 until 8) {
-                    //draw rabbits
-                    if (j == 0 || j == 7)
-                        drawImage(
-                            rabbit_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                    if (j == 1 && i == 0 || j == 6 && i == 0)
-                        drawImage(
-                            cat_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                    if (j == 1 && i == 1 || j == 6 && i == 1)
-                        drawImage(
-                            dog_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                    if (j == 1 && i == 2 || j == 6 && i == 2)
-                        drawImage(
-                            horse_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                    if (j == 1 && i == 3 || j == 6 && i == 3)
-                        drawImage(
-                            camel_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                    if (j == 1 && i == 4 || j == 6 && i == 4)
-                        drawImage(
-                            elephant_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                    if (j == 1 && i == 5 || j == 6 && i == 5)
-                        drawImage(
-                            horse_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                    if (j == 1 && i == 6 || j == 6 && i == 6)
-                        drawImage(
-                            dog_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                    if (j == 1 && i == 7 || j == 6 && i == 7)
-                        drawImage(
-                            cat_bitmap,
-                            dstSize = IntSize(
-                                width = cell_width.toInt(),
-                                height = cell_height.toInt()
-                            ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
-                        )
-                }
-            }
-             */
         }
-    }
-
-    private fun getPiece(cellX: Int, cellY: Int): String? {
-        val piece = pieces["$cellX:$cellY"]
-        return piece
-    }
-
-    fun resetMove() {
-
-    }
-
-    fun changePlayer() {
-        if (prev_board_state.value != curr_board_state.value) {
-            if (player.value == "G")
-                player.value = "S"
-            else player.value = "G"
-            move_history.clear()
-            savePrevBoardState()
-        }
-        else error.value = "Board state not changed"
     }
 }
