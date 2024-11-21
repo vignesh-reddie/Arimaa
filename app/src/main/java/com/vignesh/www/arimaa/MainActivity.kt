@@ -2,6 +2,7 @@ package com.vignesh.www.arimaa
 
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -22,7 +23,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
@@ -37,6 +40,7 @@ class MainActivity : ComponentActivity() {
     var old_x = mutableStateOf(-1)
     var old_y = mutableStateOf(-1)
     private var refresh = mutableStateOf(false)
+    private var game_ended = mutableStateOf(false)
     var pieces = mutableMapOf<String, String>()
     var board_state = mutableStateOf("")
     var board_history = mutableStateListOf("")
@@ -142,7 +146,54 @@ class MainActivity : ComponentActivity() {
         return push
     }
 
+    private fun removeTrapPieces() {
+        for (i in 0 until 4) {
+            var x = -1
+            var y = -1
+            if (i == 0){
+                x = 2
+                y =2
+            }
+            else if (i == 1){
+                x = 2
+                y = 5
+            }
+            else if (i == 2){
+                x = 5
+                y = 5
+            }
+            else if (i == 3){
+                x = 5
+                y = 2
+            }
+            val top_piece = pieces["${x - 1}:$y"]
+            val bottom_piece = pieces["${x + 1}:$y"]
+            val left_piece = pieces["${x}:${y - 1}"]
+            val right_piece = pieces["${x}:${y + 1}"]
+            var remove = true
+            if (top_piece != null) {
+                if (top_piece != "" && top_piece.contains(player.value))
+                    remove = false
+            }
+            if (bottom_piece != null) {
+                if (bottom_piece != "" && bottom_piece.contains(player.value))
+                    remove = false
+            }
+            if (left_piece != null) {
+                if (left_piece != "" && left_piece.contains(player.value))
+                    remove = false
+            }
+            if (right_piece != null) {
+                if (right_piece != "" && right_piece.contains(player.value))
+                    remove = false
+            }
+            if (remove)
+                pieces["$x:$y"] = ""//remove piece if no friendly piece found
+        }
+    }
+
     fun resetGame(){
+        game_ended.value = false
         board_state.value = ""
         board_history.clear()
         player.value = "G"
@@ -247,9 +298,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun movePiece(x: Int, y: Int) {
-        if ((((old_x.value == x - 1 && selected_piece.value.split(":")[0] != "RS") || (old_x.value == x + 1 && selected_piece.value.split(":")[0] != "RG")) && old_y.value == y) || ((old_y.value == y + 1 || old_y.value == y - 1) && old_x.value == x)) {
+        if ((((old_x.value == x - 1 && selected_piece.value.split(":")[0] != "RS") || (old_x.value == x + 1 && selected_piece.value.split(
+                ":"
+            )[0] != "RG")) && old_y.value == y) || ((old_y.value == y + 1 || old_y.value == y - 1) && old_x.value == x)
+        ) {
             pieces["$x:$y"] = selected_piece.value
             pieces["${old_x.value}:${old_y.value}"] = ""
+            removeTrapPieces()
+            endGame(x, y, selected_piece.value)
             //save move history
             move_history.add("$x:$y=-${old_x.value}:${old_y.value}=${selected_piece.value}")
             selected_piece.value = ""
@@ -257,8 +313,12 @@ class MainActivity : ComponentActivity() {
             old_x.value = x
             old_y.value = y
             saveBoardState()
-        }
-        else error.value = "Can move only one step and rabbit cannot move backward"
+        } else error.value = "Can move only one step and rabbit cannot move backward"
+    }
+
+    private fun endGame(x: Int, y: Int, piece: String) {
+        if (x == 0 && player.value == "S" && piece == "RS:1" || x == 7 && player.value == "G" && piece == "RG:1")
+            game_ended.value = true
     }
 
 
@@ -287,15 +347,20 @@ class MainActivity : ComponentActivity() {
             .pointerInput(key1 = Unit) {
                 detectTapGestures(
                     onTap = {
-                        var cell_x = floor(it.x / cell_width).toInt()
-                        var cell_y = floor(it.y / cell_height).toInt()
-                        onAttemptMove(cell_x, cell_y)
+                        if (game_ended.value)
+                            Toast.makeText(this@MainActivity, "Game has ended please restart", Toast.LENGTH_SHORT).show()
+                        else {
+                            var cell_x = floor(it.x / cell_width).toInt()
+                            var cell_y = floor(it.y / cell_height).toInt()
+                            onAttemptMove(cell_x, cell_y)
+                        }
                     }
                 )
             }
         ) {
             if (refresh.value)
                 Log.i("canvas", "refreshing")
+
             width = size.width
             height = size.height
             cell_width = width / 8.0f
@@ -339,7 +404,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            for (piece in pieces){
+            for (piece in pieces) {
                 val j = piece.key.split(":")[0].toInt()
                 val i = piece.key.split(":")[1].toInt()
                 val value = piece.value
@@ -405,7 +470,10 @@ class MainActivity : ComponentActivity() {
                                 width = cell_width.toInt(),
                                 height = cell_height.toInt()
                             ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
+                            dstOffset = IntOffset(
+                                i * cell_width.toInt(),
+                                j * cell_height.toInt()
+                            )
                         )
                     else if (value.split(":")[0] == "cS")
                         drawImage(
@@ -414,7 +482,10 @@ class MainActivity : ComponentActivity() {
                                 width = cell_width.toInt(),
                                 height = cell_height.toInt()
                             ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
+                            dstOffset = IntOffset(
+                                i * cell_width.toInt(),
+                                j * cell_height.toInt()
+                            )
                         )
                     else if (value.split(":")[0] == "DS")
                         drawImage(
@@ -423,7 +494,10 @@ class MainActivity : ComponentActivity() {
                                 width = cell_width.toInt(),
                                 height = cell_height.toInt()
                             ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
+                            dstOffset = IntOffset(
+                                i * cell_width.toInt(),
+                                j * cell_height.toInt()
+                            )
                         )
                     else if (value.split(":")[0] == "HS")
                         drawImage(
@@ -432,7 +506,10 @@ class MainActivity : ComponentActivity() {
                                 width = cell_width.toInt(),
                                 height = cell_height.toInt()
                             ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
+                            dstOffset = IntOffset(
+                                i * cell_width.toInt(),
+                                j * cell_height.toInt()
+                            )
                         )
                     else if (value.split(":")[0] == "CS")
                         drawImage(
@@ -441,7 +518,10 @@ class MainActivity : ComponentActivity() {
                                 width = cell_width.toInt(),
                                 height = cell_height.toInt()
                             ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
+                            dstOffset = IntOffset(
+                                i * cell_width.toInt(),
+                                j * cell_height.toInt()
+                            )
                         )
                     else if (value.split(":")[0] == "ES")
                         drawImage(
@@ -450,8 +530,29 @@ class MainActivity : ComponentActivity() {
                                 width = cell_width.toInt(),
                                 height = cell_height.toInt()
                             ),
-                            dstOffset = IntOffset(i * cell_width.toInt(), j * cell_height.toInt())
+                            dstOffset = IntOffset(
+                                i * cell_width.toInt(),
+                                j * cell_height.toInt()
+                            )
                         )
+            }
+            if (game_ended.value)
+            {
+                val paint = Paint().apply {
+                    color = android.graphics.Color.RED
+                    textSize = 100f
+                    textAlign = Paint.Align.CENTER
+                }
+
+                drawRect(
+                    color = Color.Red,
+                    topLeft = Offset(cell_width/2f, cell_height/2f),
+                    size = Size(cell_width, cell_height/10f)
+                )
+                // Draw the text at the center of the canvas
+                drawContext.canvas.nativeCanvas.drawText(
+                    "Game Over", size.width / 2f, size.height / 2f, paint
+                )
             }
         }
     }
