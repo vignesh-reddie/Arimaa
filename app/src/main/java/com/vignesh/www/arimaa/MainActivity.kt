@@ -24,12 +24,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import android.graphics.Paint
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Dialog
 import kotlin.math.floor
 
 class MainActivity : ComponentActivity() {
@@ -39,6 +41,10 @@ class MainActivity : ComponentActivity() {
     var selected_piece = mutableStateOf("")
     var old_x = mutableStateOf(-1)
     var old_y = mutableStateOf(-1)
+    var pull_x = mutableStateOf(-1)
+    var pull_y = mutableStateOf(-1)
+    private var confirm_pull = mutableStateOf(false)
+    private var pull = mutableStateOf(false)
     private var refresh = mutableStateOf(false)
     private var game_ended = mutableStateOf(false)
     var pieces = mutableMapOf<String, String>()
@@ -56,9 +62,12 @@ class MainActivity : ComponentActivity() {
                     if (!piece.isNullOrEmpty()) {
                         if (!piece.contains(player.value) && !canPush(x, y, piece))
                             error.value = "This is not your piece"
-                        else if (isImmobile(x, y, piece))
+                        else if (isImmobile(x, y, piece) && !canPush(x, y, piece))
                             error.value = "This piece is immobile"
                         else {
+                            if (canPull(x, y, piece))//ask user to pull the piece
+                                confirm_pull.value = true
+
                             old_x.value = x
                             old_y.value = y
                             selected_piece.value = piece.toString()
@@ -91,9 +100,50 @@ class MainActivity : ComponentActivity() {
                 Button(onClick = { resetGame() }) {
                     Text(text = "Reset Game")
                 }
+                if (confirm_pull.value)
+                    AskToPull()
             }
         }
         addPieces()
+    }
+
+    @Composable
+    private fun AskToPull() {
+        AlertDialog(
+            onDismissRequest = {
+                confirm_pull.value = false
+                pull.value = false
+            },
+
+            title = { Text(text = "Alert!!") },
+            text = { Text(text = "Do you want to make pull move?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirm_pull.value = false
+                        pull.value = true
+                    }
+                ) {
+                    Text(
+                        text = "Yes",
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                Button(
+                    onClick = {
+                        confirm_pull.value = false
+                        pull.value = false
+                    }
+                ) {
+                    Text(
+                        text = "NO",
+                        color = Color.White
+                    )
+                }
+            }
+        )
     }
 
     private fun isImmobile(x: Int, y: Int, piece: String): Boolean {
@@ -103,22 +153,59 @@ class MainActivity : ComponentActivity() {
         val right_piece = pieces["${x}:${y+1}"]
         var immobile = false
         if (top_piece != null) {
-            if (top_piece != "" && !top_piece.contains(player.value) && top_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+            if (top_piece != "" && piece.contains(player.value) && !top_piece.contains(player.value) && top_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
                 immobile = true
         }
-        if (!immobile && bottom_piece != null) {
-            if (bottom_piece != "" && !bottom_piece.contains(player.value) && bottom_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+        if (bottom_piece != null) {
+            if (bottom_piece != "" && piece.contains(player.value) && !bottom_piece.contains(player.value) && bottom_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
                 immobile = true
         }
-        if (!immobile && left_piece != null) {
-            if (left_piece != "" && !left_piece.contains(player.value) && left_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+        if (left_piece != null) {
+            if (left_piece != "" && piece.contains(player.value) && !left_piece.contains(player.value) && left_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
                 immobile = true
         }
-        if (!immobile && right_piece != null) {
-            if (right_piece != "" && !right_piece.contains(player.value) && right_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+        if (right_piece != null) {
+            if (right_piece != "" && piece.contains(player.value) && !right_piece.contains(player.value) && right_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
                 immobile = true
         }
         return immobile
+    }
+
+    private fun canPull(x: Int, y: Int, piece: String): Boolean {
+        val top_piece = pieces["${x-1}:$y"]
+        val bottom_piece = pieces["${x+1}:$y"]
+        val left_piece = pieces["${x}:${y-1}"]
+        val right_piece = pieces["${x}:${y+1}"]
+        var pullAvailable = false
+        if (top_piece != null) {
+            if (top_piece != "" && piece.contains(player.value) && !top_piece.contains(player.value) && top_piece.split(":").get(1).toInt() < piece.split(":")[1].toInt()) {
+                pullAvailable = true
+                pull_x.value = x-1
+                pull_y.value = y
+            }
+        }
+        if (bottom_piece != null) {
+            if (bottom_piece != "" && piece.contains(player.value) && !bottom_piece.contains(player.value) && bottom_piece.split(":").get(1).toInt() < piece.split(":")[1].toInt()) {
+                pullAvailable = true
+                pull_x.value = x+1
+                pull_y.value = y
+            }
+        }
+        if (left_piece != null) {
+            if (left_piece != "" && piece.contains(player.value) && !left_piece.contains(player.value) && left_piece.split(":").get(1).toInt() < piece.split(":")[1].toInt()) {
+                pullAvailable = true
+                pull_x.value = x
+                pull_y.value = y-1
+            }
+        }
+        if (right_piece != null) {
+            if (right_piece != "" && piece.contains(player.value) && !right_piece.contains(player.value) && right_piece.split(":").get(1).toInt() < piece.split(":")[1].toInt()) {
+                pullAvailable = true
+                pull_x.value = x
+                pull_y.value = y+1
+            }
+        }
+        return pullAvailable
     }
 
     private fun canPush(x: Int, y: Int, piece: String): Boolean {
@@ -128,19 +215,19 @@ class MainActivity : ComponentActivity() {
         val right_piece = pieces["${x}:${y+1}"]
         var push = false
         if (top_piece != null) {
-            if (top_piece != "" && top_piece.contains(player.value) && top_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+            if (top_piece != "" && !piece.contains(player.value) && top_piece.contains(player.value) && top_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
                 push = true
         }
-        if (!push && bottom_piece != null) {
-            if (bottom_piece != "" && bottom_piece.contains(player.value) && bottom_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+        if (bottom_piece != null) {
+            if (bottom_piece != "" && !piece.contains(player.value) && bottom_piece.contains(player.value) && bottom_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
                 push = true
         }
-        if (!push && left_piece != null) {
-            if (left_piece != "" && left_piece.contains(player.value) && left_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+        if (left_piece != null) {
+            if (left_piece != "" && !piece.contains(player.value) && left_piece.contains(player.value) && left_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
                 push = true
         }
-        if (!push && right_piece != null) {
-            if (right_piece != "" && right_piece.contains(player.value) && right_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
+        if (right_piece != null) {
+            if (right_piece != "" && !piece.contains(player.value) && right_piece.contains(player.value) && right_piece.split(":").get(1).toInt() > piece.split(":")[1].toInt())
                 push = true
         }
         return push
@@ -241,6 +328,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun addPieces() {
+        pieces.clear()
         //populate blank board and then add piece
         for (i in 0 until 7)
             for (j in 0 until 7)
@@ -304,6 +392,15 @@ class MainActivity : ComponentActivity() {
         ) {
             pieces["$x:$y"] = selected_piece.value
             pieces["${old_x.value}:${old_y.value}"] = ""
+            if (pull.value){//if user want to pull then
+                val pull_piece = pieces["${pull_x.value}:${pull_y.value}"]
+                pieces["${old_x.value}:${old_y.value}"] = pull_piece.toString()
+                pieces["${pull_x.value}:${pull_y.value}"] = ""
+                move_history.add("${old_x.value}:${old_y.value}=-${pull_x.value}:${pull_y.value}=${pull_piece.toString()}")
+                pull_x.value = -1
+                pull_y.value = -1
+            }
+
             removeTrapPieces()
             endGame(x, y, selected_piece.value)
             //save move history
