@@ -1,4 +1,9 @@
-*.iml
+node_modules/
+venv/
+.env
+__pycache__/
+dist/
+build/*.iml
 .gradle
 /local.properties
 /.idea/caches

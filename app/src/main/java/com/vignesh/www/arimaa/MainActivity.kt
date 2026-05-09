@@ -333,6 +333,7 @@ class MainActivity : ComponentActivity() {
         for (i in 0 until 7)
             for (j in 0 until 7)
                 pieces["$i:$j"] = ""
+
         //add gold pieces
         pieces["0:0"] = "RG:1"
         pieces["0:1"] = "RG:1"
@@ -386,9 +387,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun movePiece(x: Int, y: Int) {
-        if ((((old_x.value == x - 1 && selected_piece.value.split(":")[0] != "RS") || (old_x.value == x + 1 && selected_piece.value.split(
-                ":"
-            )[0] != "RG")) && old_y.value == y) || ((old_y.value == y + 1 || old_y.value == y - 1) && old_x.value == x)
+        if ((((old_x.value == x - 1 && selected_piece.value.split(":")[0] != "RS") || (old_x.value == x + 1 && selected_piece.value.split(":")[0] != "RG")) && old_y.value == y) || ((old_y.value == y + 1 || old_y.value == y - 1) && old_x.value == x)
         ) {
             pieces["$x:$y"] = selected_piece.value
             pieces["${old_x.value}:${old_y.value}"] = ""
